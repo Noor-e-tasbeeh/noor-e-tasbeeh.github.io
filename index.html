@@ -675,6 +675,14 @@ select.input { appearance: auto; }
   .tsb-hint, .tsb-keys { display: none !important; }
 }
 
+/* ---------- Islamic date country picker (v1.3.5) ---------- */
+.hijri-btn { background: none; border: 0; border-bottom: 1px dashed var(--gold); color: inherit; font: inherit; padding: 0 2px; cursor: pointer; }
+.hijri-now { text-align: center; font-size: 17px; color: var(--gold-soft); }
+.hijri-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.hijri-adj { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 14px; }
+.hijri-step { display: flex; align-items: center; gap: 10px; direction: ltr; }
+.hijri-step b { min-width: 28px; text-align: center; }
+
 </style>
 </head>
 <body>
@@ -699,7 +707,7 @@ select.input { appearance: auto; }
 const APP_CONFIG = {
   appName: "Noor-e-Tasbeeh",
   appNameUr: "نورِ تسبیح",
-  version: "1.3.4",
+  version: "1.3.5",
 
   /* Contact email shown on the "About the App" screen */
   CONTACT_EMAIL: "kashif.sid1@gmail.com",
@@ -1522,10 +1530,46 @@ const HERO_IMG = "data:image/webp;base64,UklGRtRUAABXRUJQVlA4IMhUAAAw7wGdASogA/E
     try { return new Intl.DateTimeFormat(LOCALE(), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(new Date(ts)); }
     catch (e) { return new Date(ts).toLocaleString(); }
   }
+  /* Islamic date: the built-in calendar is Saudi (Umm al-Qura). Pakistan, India, Bangladesh etc. start the month
+     after their own moon sighting, usually 1 day later — so each country has a starting shift, and the person can
+     fine-tune it by ±1 day when the local announcement differs. Saved on the device. */
+  const HIJRI_COUNTRIES = [
+    ["pk", "پاکستان", "Pakistan", -1], ["in", "انڈیا", "India", -1], ["bd", "بنگلہ دیش", "Bangladesh", -1],
+    ["sa", "سعودی عرب", "Saudi Arabia", 0], ["ae", "امارات", "UAE", 0], ["qa", "قطر", "Qatar", 0],
+    ["kw", "کویت", "Kuwait", 0], ["tr", "ترکی", "Turkey", 0], ["eg", "مصر", "Egypt", 0],
+    ["my", "ملائیشیا", "Malaysia", 0], ["id", "انڈونیشیا", "Indonesia", 0],
+    ["gb", "برطانیہ", "United Kingdom", -1], ["us", "امریکہ", "USA", 0]
+  ];
+  const hijriCfg = () => {
+    const c = store.get("hijri", null) || {};
+    const k = HIJRI_COUNTRIES.find((x) => x[0] === c.c) || HIJRI_COUNTRIES[0];
+    const adj = Math.max(-2, Math.min(2, parseInt(c.adj, 10) || 0));
+    return { k, adj, shift: k[3] + adj };
+  };
   function hijri(d = new Date()) {
-    try { return new Intl.DateTimeFormat(LOCALE() + "-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).format(d); }
+    try {
+      const { shift } = hijriCfg();
+      return new Intl.DateTimeFormat(LOCALE() + "-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).format(new Date(+d + shift * DAY));
+    }
     catch (e) { return ""; }
   }
+  const hijriCountryName = () => { const { k } = hijriCfg(); return LANG === "en" ? k[2] : k[1]; };
+  function openHijriSheet() {
+    const draw = () => {
+      const { k, adj } = hijriCfg();
+      const sh = openSheet(`<h2>${t("اسلامی تاریخ — ملک منتخب کریں", "Islamic date — choose country")}</h2>
+        <div class="hijri-now">${esc(hijri())} · ${esc(hijriCountryName())}</div>
+        <div class="hijri-list">${HIJRI_COUNTRIES.map((x) => `<button class="btn ${x[0] === k[0] ? "gold" : ""}" data-hc="${x[0]}">${esc(LANG === "en" ? x[2] : x[1])}</button>`).join("")}</div>
+        <div class="hijri-adj"><span ${U}>${t("چاند کے اعلان کے مطابق دن کی تبدیلی", "Adjust by days (per moon-sighting announcement)")}</span>
+          <span class="hijri-step"><button class="btn" data-ha="-1" aria-label="-1">−</button><b>${adj > 0 ? "+" + adj : adj}</b><button class="btn" data-ha="1" aria-label="+1">+</button></span></div>
+        <p class="small muted" style="margin:0" ${U}>${t("اسلامی مہینہ ہر ملک میں چاند نظر آنے پر شروع ہوتا ہے، اس لیے تاریخ اندازاً دکھائی جاتی ہے۔ پاکستان میں عموماً سعودی عرب سے ایک دن بعد۔ اگر رؤیتِ ہلال کمیٹی کا اعلان مختلف ہو تو اوپر + / − سے ایک دن آگے پیچھے کر لیں۔", "The Islamic month starts with each country's own moon sighting, so the date is approximate. Pakistan is usually one day after Saudi Arabia. If the local announcement differs, use + / − to shift by a day.")}</p>
+        <button class="btn grow" data-close>${t("بند کریں", "Close")}</button>`);
+      sh.querySelectorAll("[data-hc]").forEach((b) => (b.onclick = () => { store.set("hijri", { c: b.dataset.hc, adj: 0 }); draw(); render(); }));
+      sh.querySelectorAll("[data-ha]").forEach((b) => (b.onclick = () => { const c = hijriCfg(); store.set("hijri", { c: c.k[0], adj: Math.max(-2, Math.min(2, c.adj + parseInt(b.dataset.ha, 10))) }); draw(); render(); }));
+    };
+    draw();
+  }
+  document.addEventListener("click", (e) => { if (e.target.closest("[data-hijri]")) openHijriSheet(); });
   function toast(msg) {
     const el = document.createElement("div");
     el.className = "toast" + (route.name === "tasbeeh" ? " top" : ""); el.textContent = msg; document.body.appendChild(el);
@@ -1688,7 +1732,7 @@ const HERO_IMG = "data:image/webp;base64,UklGRtRUAABXRUJQVlA4IMhUAAAw7wGdASogA/E
         <div class="hero-inner">
           <p class="brand-ar" lang="ur">${C.appNameUr}</p>
           <p class="brand-en">${C.appName}</p>
-          <div class="hero-date">${esc(hijri(today))} <span class="muted">${t("(تقریبی)", "(approx.)")}</span> · ${esc(fmtDate(today))}</div>
+          <div class="hero-date"><button class="hijri-btn" data-hijri aria-label="${t("اسلامی تاریخ کا ملک بدلیں", "Change country for Islamic date")}">${esc(hijri(today))} · ${esc(hijriCountryName())} ▾</button> · ${esc(fmtDate(today))}</div>
         </div>
       </section>
       ${NATIVE && APK_VER < (C.LATEST_APK_VERSION || 2) && C.APP_DOWNLOAD_URL ? `<div class="card" id="updBanner" style="border:1.5px solid var(--gold)">
@@ -3162,7 +3206,7 @@ const HERO_IMG = "data:image/webp;base64,UklGRtRUAABXRUJQVlA4IMhUAAAw7wGdASogA/E
       <section class="daily-frame" style="background-image:url('${HERO_IMG}')">
         <div class="in">
           <div class="label">${t("آج کی حدیث", "Hadith of the Day")}</div>
-          <div class="date">${esc(fmtDate(Date.now()))} · ${esc(hijri())}</div>
+          <div class="date">${esc(fmtDate(Date.now()))} · <button class="hijri-btn" data-hijri>${esc(hijri())} ▾</button></div>
           ${stale ? `<div class="notice">${t(`انٹرنیٹ دستیاب نہیں — ${esc(h.date)} کی محفوظ حدیث دکھائی جا رہی ہے۔`, `No internet — showing the saved hadith from ${esc(h.date)}.`)}</div>` : ""}
           <article class="rcard">
             <div class="ar" style="font-size:22px">${esc(h.ar)}</div>
