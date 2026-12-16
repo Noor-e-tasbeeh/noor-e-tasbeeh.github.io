@@ -1883,7 +1883,7 @@
     for (let i = 0; i < 12; i++) {
       ctx.font = `${arSize}px ${arFont}`; arLines = wrapLines(ctx, ar, inner);
       ctx.font = `${urSize}px ${urFont}`; urLines = wrapLines(ctx, ur, inner);
-      H = 330 + arLines.length * arSize * 1.9 + 60 + urLines.length * urSize * 2.15 + 230;
+      H = 360 + arLines.length * arSize * 1.9 + 60 + urLines.length * urSize * 2.15 + 230;
       if (H <= 1800 || arSize <= 40) break;
       arSize -= 2; urSize = Math.max(32, urSize - 1);
     }
@@ -1897,16 +1897,27 @@
     ctx.strokeStyle = "#d6b25e"; ctx.lineWidth = 4; roundRect(ctx, 36, 36, W - 72, H - 72, 34); ctx.stroke();
     ctx.strokeStyle = "rgba(214,178,94,0.5)"; ctx.lineWidth = 1.5; roundRect(ctx, 52, 52, W - 104, H - 104, 26); ctx.stroke();
     for (const [x, y] of [[52, 52], [W - 52, 52], [52, H - 52], [W - 52, H - 52]]) { ctx.fillStyle = "#d6b25e"; star(ctx, x, y, 16, true); }
-    ctx.strokeStyle = "#d6b25e"; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.moveTo(W / 2 - 170, 200); ctx.lineTo(W / 2 - 170, 150);
-    ctx.quadraticCurveTo(W / 2 - 160, 96, W / 2, 70); ctx.quadraticCurveTo(W / 2 + 160, 96, W / 2 + 170, 150); ctx.lineTo(W / 2 + 170, 200); ctx.stroke();
+    /* title box: a large mihrab-shaped cartouche (double gold outline, soft fill, star on top) */
+    const AW = 208, AT = 54, AB = 218, cx = W / 2, arch = (hw, top, bot) => {
+      ctx.beginPath(); ctx.moveTo(cx - hw, bot); ctx.lineTo(cx - hw, top + 84);
+      ctx.quadraticCurveTo(cx - hw + 8, top + 28, cx, top); ctx.quadraticCurveTo(cx + hw - 8, top + 28, cx + hw, top + 84);
+      ctx.lineTo(cx + hw, bot); ctx.closePath();
+    };
+    const ag = ctx.createLinearGradient(0, AT, 0, AB); ag.addColorStop(0, "rgba(214,178,94,0.22)"); ag.addColorStop(1, "rgba(214,178,94,0.07)");
+    arch(AW, AT, AB); ctx.fillStyle = ag; ctx.fill();
+    ctx.strokeStyle = "#d6b25e"; ctx.lineWidth = 3.5; arch(AW, AT, AB); ctx.stroke();
+    ctx.strokeStyle = "rgba(214,178,94,0.5)"; ctx.lineWidth = 1.4; arch(AW - 10, AT + 11, AB - 10); ctx.stroke();
+    ctx.fillStyle = "#d6b25e"; star(ctx, cx, AT, 11, true); star(ctx, cx - AW, AB, 9, true); star(ctx, cx + AW, AB, 9, true);
     ctx.direction = LANG === "en" ? "ltr" : "rtl";
-    ctx.textAlign = "center"; ctx.fillStyle = "#f0dfa8";
-    ctx.font = `${LANG === "en" ? 38 : 46}px ${uiFont}`;
-    ctx.fillText(title || (kind === "ayah" ? t("آیتِ مبارکہ", "Holy Ayah") : t("حدیثِ مبارکہ", "Blessed Hadith")), W / 2, 178);
+    ctx.textAlign = "center"; ctx.fillStyle = "#f6e7b0";
+    { const ttl = title || (kind === "ayah" ? t("آیتِ مبارکہ", "Holy Ayah") : t("حدیثِ مبارکہ", "Blessed Hadith"));
+      let sz = LANG === "en" ? 50 : 62;
+      do { ctx.font = `${sz}px ${uiFont}`; sz -= 1; } while (ctx.measureText(ttl).width > AW * 2 - 56 && sz > 24);
+      ctx.shadowColor = "rgba(0,0,0,.35)"; ctx.shadowBlur = 6;
+      ctx.fillText(ttl, cx, 160); ctx.shadowBlur = 0; ctx.shadowColor = "transparent"; }
     if (date && date.g) {
       /* two small ornamental plaques either side of the arch: day + date on the left, Islamic date on the right */
-      const PW = 262, PH = 118, PY = 86, plaque = (x, lines) => {
+      const PW = 236, PH = 118, PY = 76, plaque = (x, lines) => {
         ctx.save();
         ctx.fillStyle = "rgba(214,178,94,0.10)"; roundRect(ctx, x, PY, PW, PH, 24); ctx.fill();
         ctx.strokeStyle = "#d6b25e"; ctx.lineWidth = 2.5; roundRect(ctx, x, PY, PW, PH, 24); ctx.stroke();
@@ -1922,12 +1933,12 @@
         fit(lines[1], LANG === "en" ? 22 : 25, "#d6b25e", PY + 96);
         ctx.restore();
       };
-      plaque(84, date.g); plaque(W - 84 - PW, date.h);
+      plaque(80, date.g); plaque(W - 80 - PW, date.h);
       ctx.strokeStyle = "rgba(214,178,94,0.6)"; ctx.lineWidth = 2;
-      for (const [x1, x2] of [[84 + PW, W / 2 - 170], [W / 2 + 170, W - 84 - PW]]) { ctx.beginPath(); ctx.moveTo(x1, PY + PH / 2); ctx.lineTo(x2, PY + PH / 2); ctx.stroke(); }
+      for (const [x1, x2] of [[80 + PW, W / 2 - AW], [W / 2 + AW, W - 80 - PW]]) { ctx.beginPath(); ctx.moveTo(x1, PY + PH / 2); ctx.lineTo(x2, PY + PH / 2); ctx.stroke(); }
     }
     ctx.direction = "rtl";
-    let y = 300;
+    let y = 328;
     ctx.fillStyle = "#fbf6e7"; ctx.font = `${arSize}px ${arFont}`;
     for (const l of arLines) { ctx.fillText(l, W / 2, y); y += arSize * 1.9; }
     y += 10; ctx.strokeStyle = "rgba(214,178,94,.7)"; ctx.lineWidth = 2;
