@@ -1854,7 +1854,7 @@
     try {
       await Promise.all([
         document.fonts.load('40px "Amiri"'), document.fonts.load('40px "Amiri Quran"'),
-        document.fonts.load('30px "Noto Nastaliq Urdu"'), document.fonts.load('30px "Marcellus"')
+        document.fonts.load('30px "Gulzar"'), document.fonts.load('30px "Noto Nastaliq Urdu"'), document.fonts.load('30px "Marcellus"')
       ]);
     } catch (e) {}
   }
@@ -1876,16 +1876,16 @@
     const W = 1080, pad = 96, inner = W - pad * 2;
     const c = document.createElement("canvas"); const ctx = c.getContext("2d");
     const arFont = kind === "ayah" ? '"Amiri Quran","Amiri",serif' : '"Amiri",serif';
-    const urFont = '"Noto Nastaliq Urdu","Noto Naskh Arabic",serif';
+    const urFont = '"Gulzar","Noto Nastaliq Urdu","Noto Naskh Arabic",serif';
     const uiFont = LANG === "en" ? '"Marcellus","Georgia",serif' : urFont;
     ctx.direction = "rtl";
-    let arSize = 64, urSize = 42, arLines, urLines, H;
+    let arSize = 64, urSize = 50, arLines, urLines, H;
     for (let i = 0; i < 12; i++) {
       ctx.font = `${arSize}px ${arFont}`; arLines = wrapLines(ctx, ar, inner);
       ctx.font = `${urSize}px ${urFont}`; urLines = wrapLines(ctx, ur, inner);
       H = 360 + arLines.length * arSize * 1.9 + 60 + urLines.length * urSize * 2.15 + 230;
       if (H <= 1800 || arSize <= 40) break;
-      arSize -= 2; urSize = Math.max(32, urSize - 1);
+      arSize -= 2; urSize = Math.max(36, urSize - 1);
     }
     H = Math.max(1350, Math.ceil(H));
     c.width = W; c.height = H;
@@ -1929,8 +1929,8 @@
           do { ctx.font = `${weight || ""} ${sz}px ${uiFont}`; sz -= 1; } while (ctx.measureText(txt).width > PW - 34 && sz > 14);
           ctx.fillText(txt, x + PW / 2, yy);
         };
-        fit(lines[0], LANG === "en" ? 34 : 40, "#f6e7b0", PY + 55);
-        fit(lines[1], LANG === "en" ? 22 : 25, "#d6b25e", PY + 96);
+        fit(lines[0], LANG === "en" ? 34 : 48, "#f6e7b0", PY + 55);
+        fit(lines[1], LANG === "en" ? 22 : 29, "#d6b25e", PY + 98);
         ctx.restore();
       };
       plaque(80, date.g); plaque(W - 80 - PW, date.h);
@@ -1949,9 +1949,9 @@
     for (const l of urLines) { ctx.fillText(l, W - pad, y); y += urSize * 2.15; }
     const fy = H - 170;
     ctx.direction = LANG === "en" ? "ltr" : "rtl";
-    ctx.textAlign = "center"; ctx.fillStyle = "#d6b25e"; ctx.font = `${LANG === "en" ? 26 : 28}px ${uiFont}`;
+    ctx.textAlign = "center"; ctx.fillStyle = "#d6b25e"; ctx.font = `${LANG === "en" ? 26 : 34}px ${uiFont}`;
     ctx.fillText(ref, W / 2, Math.max(y + 20, fy));
-    ctx.direction = "rtl"; ctx.fillStyle = "#f0dfa8"; ctx.font = `30px ${urFont}`; ctx.fillText(C.appNameUr, W / 2, H - 100);
+    ctx.direction = "rtl"; ctx.fillStyle = "#f0dfa8"; ctx.font = `36px ${urFont}`; ctx.fillText(C.appNameUr, W / 2, H - 100);
     ctx.direction = "ltr"; ctx.font = `22px "Marcellus",serif`; ctx.fillStyle = "rgba(240,223,168,.8)";
     if (C.SITE_URL) {
       // the app's address is printed on the image itself, so it stays even if an app drops the caption
