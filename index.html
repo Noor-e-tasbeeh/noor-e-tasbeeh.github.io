@@ -707,7 +707,7 @@ select.input { appearance: auto; }
 const APP_CONFIG = {
   appName: "Noor-e-Tasbeeh",
   appNameUr: "نورِ تسبیح",
-  version: "1.3.5",
+  version: "1.3.6",
 
   /* Contact email shown on the "About the App" screen */
   CONTACT_EMAIL: "kashif.sid1@gmail.com",
@@ -1540,6 +1540,51 @@ const HERO_IMG = "data:image/webp;base64,UklGRtRUAABXRUJQVlA4IMhUAAAw7wGdASogA/E
     ["my", "ملائیشیا", "Malaysia", 0], ["id", "انڈونیشیا", "Indonesia", 0],
     ["gb", "برطانیہ", "United Kingdom", -1], ["us", "امریکہ", "USA", 0]
   ];
+  /* Month / weekday names are kept here (not taken from the phone), because the Android WebView on some phones
+     has no Islamic-calendar names and printed things like "6 July 1448 BC". Only the day/month/year NUMBERS come
+     from the phone's Umm al-Qura calendar; if those look wrong too, a built-in tabular calendar is used instead. */
+  const HIJRI_MONTHS = [
+    ["محرم", "Muharram"], ["صفر", "Safar"], ["ربیع الاول", "Rabi' al-Awwal"], ["ربیع الثانی", "Rabi' al-Thani"],
+    ["جمادی الاول", "Jumada al-Awwal"], ["جمادی الثانی", "Jumada al-Thani"], ["رجب", "Rajab"], ["شعبان", "Sha'ban"],
+    ["رمضان", "Ramadan"], ["شوال", "Shawwal"], ["ذوالقعدہ", "Dhu al-Qi'dah"], ["ذوالحجہ", "Dhu al-Hijjah"]
+  ];
+  const GREG_MONTHS = [
+    ["جنوری", "January"], ["فروری", "February"], ["مارچ", "March"], ["اپریل", "April"], ["مئی", "May"], ["جون", "June"],
+    ["جولائی", "July"], ["اگست", "August"], ["ستمبر", "September"], ["اکتوبر", "October"], ["نومبر", "November"], ["دسمبر", "December"]
+  ];
+  const WEEKDAYS = [["اتوار", "Sunday"], ["پیر", "Monday"], ["منگل", "Tuesday"], ["بدھ", "Wednesday"], ["جمعرات", "Thursday"], ["جمعہ", "Friday"], ["ہفتہ", "Saturday"]];
+  function civilHijri(y, m, d) {
+    const jd = Math.floor(Date.UTC(y, m - 1, d) / DAY) + 2440588;
+    let l = jd - 1948440 + 10632;
+    const n = Math.floor((l - 1) / 10631);
+    l = l - 10631 * n + 354;
+    const j = Math.floor((10985 - l) / 5316) * Math.floor((50 * l) / 17719) + Math.floor(l / 5670) * Math.floor((43 * l) / 15238);
+    l = l - Math.floor((30 - j) / 15) * Math.floor((17719 * j) / 50) - Math.floor(j / 16) * Math.floor((15238 * j) / 43) + 29;
+    const mo = Math.floor((24 * l) / 709);
+    return { d: l - Math.floor((709 * mo) / 24), m: mo, y: 30 * n + j - 30 };
+  }
+  /* Umm al-Qura month lengths (0 = 29 days, 1 = 30 days) from 1 Muharram 1440 to 1520 AH — exact backup when the phone's own calendar is broken */
+  const UQ_START = 17785, UQ_LENS = "010111010100101011011010010101011010101010101011010110010101011101001001011101100100101110101010010110110101001010110110101001010110111001001101101100100101101101010010101101101010010110101101001010101110100100101111010010010111011001001011011010100101011010101100101011010110010101011101010010011101101001001101110100010110110110010101010110101010010110110101001011011010100101011011010010101101010110010101011011001010011011100100101011101010010011110101001010110110100101010110101010101010101101010100101111010010010111011001001011101010100101101101010010101101101010010101101101001010101110100101010110110010100110110101010011010110101010010111010101000111011010010011011101001001101101010101010101101010101001101011010100101011101010001011110101000110110110100011010111001010101011010110010011011011001001101011100101001011101010100101101101010010101101101001010101110101000101110110100010110111001001011011010100101011010101100101010110110100100111011010010011101101";
+  function tableHijri(x) {
+    let n = Math.floor(Date.UTC(x.getFullYear(), x.getMonth(), x.getDate()) / DAY) - UQ_START;
+    if (n < 0 || n > 972 * 30) return civilHijri(x.getFullYear(), x.getMonth() + 1, x.getDate());
+    for (let i = 0; i < UQ_LENS.length; i++) {
+      const len = UQ_LENS[i] === "1" ? 30 : 29;
+      if (n < len) return { d: n + 1, m: (i % 12) + 1, y: 1440 + Math.floor(i / 12) };
+      n -= len;
+    }
+    return civilHijri(x.getFullYear(), x.getMonth() + 1, x.getDate());
+  }
+  function hijriParts(x) {
+    try {
+      const parts = new Intl.DateTimeFormat("en-US-u-ca-islamic-umalqura-nu-latn", { day: "numeric", month: "numeric", year: "numeric", era: "short" }).formatToParts(x);
+      const g = (ty) => { const q = parts.find((o) => o.type === ty); return q ? q.value : ""; };
+      const r = { d: parseInt(g("day"), 10), m: parseInt(g("month"), 10), y: parseInt(g("year"), 10) };
+      if (r.d >= 1 && r.d <= 30 && r.m >= 1 && r.m <= 12 && r.y >= 1400 && r.y <= 1600 && !/BC|BCE|AD|CE/.test(g("era").replace(/AH/g, ""))) return r;
+    } catch (e) { /* fall through */ }
+    return tableHijri(x);
+  }
+  const toDigits = (v) => (LANG === "en" ? String(v) : String(v).replace(/\d/g, (c) => "۰۱۲۳۴۵۶۷۸۹"[c]));
   const hijriCfg = () => {
     const c = store.get("hijri", null) || {};
     const k = HIJRI_COUNTRIES.find((x) => x[0] === c.c) || HIJRI_COUNTRIES[0];
@@ -1549,9 +1594,17 @@ const HERO_IMG = "data:image/webp;base64,UklGRtRUAABXRUJQVlA4IMhUAAAw7wGdASogA/E
   function hijri(d = new Date()) {
     try {
       const { shift } = hijriCfg();
-      return new Intl.DateTimeFormat(LOCALE() + "-u-ca-islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).format(new Date(+d + shift * DAY));
+      const r = hijriParts(new Date(+d + shift * DAY));
+      const mn = HIJRI_MONTHS[r.m - 1][LANG === "en" ? 1 : 0];
+      return LANG === "en" ? `${r.d} ${mn} ${r.y} AH` : `${toDigits(r.d)} ${mn} ${toDigits(r.y)} ہجری`;
     }
     catch (e) { return ""; }
+  }
+  /* "Wednesday, 16 December 2026 · 6 Rajab 1448 AH (Pakistan)" — same date the app shows on the home screen */
+  function fullDateLine(d = new Date(), sep = " · ") {
+    const L = LANG === "en" ? 1 : 0;
+    const g = `${WEEKDAYS[d.getDay()][L]}${L ? "," : "،"} ${toDigits(d.getDate())} ${GREG_MONTHS[d.getMonth()][L]} ${toDigits(d.getFullYear())}`;
+    return `${g}${sep}${hijri(d)} (${hijriCountryName()})`;
   }
   const hijriCountryName = () => { const { k } = hijriCfg(); return LANG === "en" ? k[2] : k[1]; };
   function openHijriSheet() {
@@ -1732,7 +1785,7 @@ const HERO_IMG = "data:image/webp;base64,UklGRtRUAABXRUJQVlA4IMhUAAAw7wGdASogA/E
         <div class="hero-inner">
           <p class="brand-ar" lang="ur">${C.appNameUr}</p>
           <p class="brand-en">${C.appName}</p>
-          <div class="hero-date"><button class="hijri-btn" data-hijri aria-label="${t("اسلامی تاریخ کا ملک بدلیں", "Change country for Islamic date")}">${esc(hijri(today))} · ${esc(hijriCountryName())} ▾</button> · ${esc(fmtDate(today))}</div>
+          <div class="hero-date"><button class="hijri-btn" data-hijri aria-label="${t("اسلامی تاریخ کا ملک بدلیں", "Change country for Islamic date")}">${esc(hijri(today))} · ${esc(hijriCountryName())} ▾</button> · ${esc(fullDateLine(today, "\n").split("\n")[0])}</div>
         </div>
       </section>
       ${NATIVE && APK_VER < (C.LATEST_APK_VERSION || 2) && C.APP_DOWNLOAD_URL ? `<div class="card" id="updBanner" style="border:1.5px solid var(--gold)">
@@ -3231,7 +3284,7 @@ const HERO_IMG = "data:image/webp;base64,UklGRtRUAABXRUJQVlA4IMhUAAAw7wGdASogA/E
       </div>
       <p class="small muted">${t("روزانہ حدیث صحیح البخاری کی منتخب احادیث میں سے ہر دن بدلتی ہے اور پورا دن ایک ہی رہتی ہے۔ متن: fawazahmed0/hadith-api (اردو مترجم کا نام ماخذ میں درج نہیں)۔ اردو متن میں سند (راویوں کا سلسلہ) بھی شامل ہو سکتی ہے۔",
         "The daily hadith changes each day from a selection of Sahih al-Bukhari and stays the same all day. Text: fawazahmed0/hadith-api (the source does not name the Urdu translator). The Urdu text may include the chain of narrators.")}</p>`;
-    const payload = { kind: "hadith", ar: h.ar, ur: h.ur, ref: hadithRef(h), text: hadithText(h, true), note: passOnLine(), title: t("آج کی حدیث", "Hadith of the Day") };
+    const payload = { kind: "hadith", ar: h.ar, ur: h.ur, ref: hadithRef(h), text: fullDateLine(new Date(), "\n") + "\n\n" + hadithText(h, true), note: passOnLine(), title: t("آج کی حدیث", "Hadith of the Day"), date: fullDateLine(new Date(), "\n") };
     $("#dAny").onclick = () => shareAny(payload);
     $("#dWa").onclick = () => shareWhatsApp(payload);
     $("#dImg").onclick = () => shareSheet(payload);
@@ -3262,7 +3315,7 @@ const HERO_IMG = "data:image/webp;base64,UklGRtRUAABXRUJQVlA4IMhUAAAw7wGdASogA/E
     }
     return out;
   }
-  async function makeCard({ ar, ur, ref, kind, title }) {
+  async function makeCard({ ar, ur, ref, kind, title, date }) {
     await ensureFonts();
     const W = 1080, pad = 96, inner = W - pad * 2;
     const c = document.createElement("canvas"); const ctx = c.getContext("2d");
@@ -3274,7 +3327,7 @@ const HERO_IMG = "data:image/webp;base64,UklGRtRUAABXRUJQVlA4IMhUAAAw7wGdASogA/E
     for (let i = 0; i < 12; i++) {
       ctx.font = `${arSize}px ${arFont}`; arLines = wrapLines(ctx, ar, inner);
       ctx.font = `${urSize}px ${urFont}`; urLines = wrapLines(ctx, ur, inner);
-      H = 330 + arLines.length * arSize * 1.9 + 60 + urLines.length * urSize * 2.15 + 230;
+      H = (date ? 400 : 330) + arLines.length * arSize * 1.9 + 60 + urLines.length * urSize * 2.15 + 230;
       if (H <= 1350 || arSize <= 34) break;
       arSize -= 2; urSize = Math.max(24, urSize - 1);
     }
@@ -3295,8 +3348,12 @@ const HERO_IMG = "data:image/webp;base64,UklGRtRUAABXRUJQVlA4IMhUAAAw7wGdASogA/E
     ctx.textAlign = "center"; ctx.fillStyle = "#f0dfa8";
     ctx.font = `${LANG === "en" ? 36 : 40}px ${uiFont}`;
     ctx.fillText(title || (kind === "ayah" ? t("آیتِ مبارکہ", "Holy Ayah") : t("حدیثِ مبارکہ", "Blessed Hadith")), W / 2, 178);
+    if (date) {
+      ctx.fillStyle = "#d6b25e"; ctx.font = `${LANG === "en" ? 24 : 26}px ${uiFont}`;
+      String(date).split("\n").slice(0, 2).forEach((ln, i) => ctx.fillText(ln, W / 2, 240 + i * 44));
+    }
     ctx.direction = "rtl";
-    let y = 300;
+    let y = date ? 370 : 300;
     ctx.fillStyle = "#fbf6e7"; ctx.font = `${arSize}px ${arFont}`;
     for (const l of arLines) { ctx.fillText(l, W / 2, y); y += arSize * 1.9; }
     y += 10; ctx.strokeStyle = "rgba(214,178,94,.7)"; ctx.lineWidth = 2;
