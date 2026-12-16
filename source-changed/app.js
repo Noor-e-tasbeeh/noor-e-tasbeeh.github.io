@@ -147,6 +147,15 @@
     }
     catch (e) { return ""; }
   }
+  /* for the share picture: left plaque = day + English date, right plaque = Islamic date */
+  function dateParts(d = new Date()) {
+    const L = LANG === "en" ? 1 : 0;
+    const sh = hijriCfg().shift, r = hijriParts(new Date(+d + sh * DAY));
+    return {
+      g: [WEEKDAYS[d.getDay()][L], `${toDigits(d.getDate())} ${GREG_MONTHS[d.getMonth()][L]} ${toDigits(d.getFullYear())}`],
+      h: [`${toDigits(r.d)} ${HIJRI_MONTHS[r.m - 1][L]}`, L ? `${r.y} AH · ${hijriCountryName()}` : `${toDigits(r.y)} ہجری · ${hijriCountryName()}`]
+    };
+  }
   /* "Wednesday, 16 December 2026 · 6 Rajab 1448 AH (Pakistan)" — same date the app shows on the home screen */
   function fullDateLine(d = new Date(), sep = " · ") {
     const L = LANG === "en" ? 1 : 0;
@@ -1831,7 +1840,7 @@
       </div>
       <p class="small muted">${t("روزانہ حدیث صحیح البخاری کی منتخب احادیث میں سے ہر دن بدلتی ہے اور پورا دن ایک ہی رہتی ہے۔ متن: fawazahmed0/hadith-api (اردو مترجم کا نام ماخذ میں درج نہیں)۔ اردو متن میں سند (راویوں کا سلسلہ) بھی شامل ہو سکتی ہے۔",
         "The daily hadith changes each day from a selection of Sahih al-Bukhari and stays the same all day. Text: fawazahmed0/hadith-api (the source does not name the Urdu translator). The Urdu text may include the chain of narrators.")}</p>`;
-    const payload = { kind: "hadith", ar: h.ar, ur: h.ur, ref: hadithRef(h), text: fullDateLine(new Date(), "\n") + "\n\n" + hadithText(h, true), note: passOnLine(), title: t("آج کی حدیث", "Hadith of the Day"), date: fullDateLine(new Date(), "\n") };
+    const payload = { kind: "hadith", ar: h.ar, ur: h.ur, ref: hadithRef(h), text: fullDateLine(new Date(), "\n") + "\n\n" + hadithText(h, true), note: passOnLine(), title: t("آج کی حدیث", "Hadith of the Day"), date: dateParts() };
     $("#dAny").onclick = () => shareAny(payload);
     $("#dWa").onclick = () => shareWhatsApp(payload);
     $("#dImg").onclick = () => shareSheet(payload);
@@ -1870,13 +1879,13 @@
     const urFont = '"Noto Nastaliq Urdu","Noto Naskh Arabic",serif';
     const uiFont = LANG === "en" ? '"Marcellus","Georgia",serif' : urFont;
     ctx.direction = "rtl";
-    let arSize = 50, urSize = 32, arLines, urLines, H;
+    let arSize = 64, urSize = 42, arLines, urLines, H;
     for (let i = 0; i < 12; i++) {
       ctx.font = `${arSize}px ${arFont}`; arLines = wrapLines(ctx, ar, inner);
       ctx.font = `${urSize}px ${urFont}`; urLines = wrapLines(ctx, ur, inner);
-      H = (date ? 400 : 330) + arLines.length * arSize * 1.9 + 60 + urLines.length * urSize * 2.15 + 230;
-      if (H <= 1350 || arSize <= 34) break;
-      arSize -= 2; urSize = Math.max(24, urSize - 1);
+      H = 330 + arLines.length * arSize * 1.9 + 60 + urLines.length * urSize * 2.15 + 230;
+      if (H <= 1800 || arSize <= 40) break;
+      arSize -= 2; urSize = Math.max(32, urSize - 1);
     }
     H = Math.max(1350, Math.ceil(H));
     c.width = W; c.height = H;
@@ -1893,14 +1902,32 @@
     ctx.quadraticCurveTo(W / 2 - 160, 96, W / 2, 70); ctx.quadraticCurveTo(W / 2 + 160, 96, W / 2 + 170, 150); ctx.lineTo(W / 2 + 170, 200); ctx.stroke();
     ctx.direction = LANG === "en" ? "ltr" : "rtl";
     ctx.textAlign = "center"; ctx.fillStyle = "#f0dfa8";
-    ctx.font = `${LANG === "en" ? 36 : 40}px ${uiFont}`;
+    ctx.font = `${LANG === "en" ? 38 : 46}px ${uiFont}`;
     ctx.fillText(title || (kind === "ayah" ? t("آیتِ مبارکہ", "Holy Ayah") : t("حدیثِ مبارکہ", "Blessed Hadith")), W / 2, 178);
-    if (date) {
-      ctx.fillStyle = "#d6b25e"; ctx.font = `${LANG === "en" ? 24 : 26}px ${uiFont}`;
-      String(date).split("\n").slice(0, 2).forEach((ln, i) => ctx.fillText(ln, W / 2, 240 + i * 44));
+    if (date && date.g) {
+      /* two small ornamental plaques either side of the arch: day + date on the left, Islamic date on the right */
+      const PW = 262, PH = 118, PY = 86, plaque = (x, lines) => {
+        ctx.save();
+        ctx.fillStyle = "rgba(214,178,94,0.10)"; roundRect(ctx, x, PY, PW, PH, 24); ctx.fill();
+        ctx.strokeStyle = "#d6b25e"; ctx.lineWidth = 2.5; roundRect(ctx, x, PY, PW, PH, 24); ctx.stroke();
+        ctx.strokeStyle = "rgba(214,178,94,0.45)"; ctx.lineWidth = 1.2; roundRect(ctx, x + 7, PY + 7, PW - 14, PH - 14, 18); ctx.stroke();
+        ctx.fillStyle = "#d6b25e"; star(ctx, x + PW / 2, PY, 9, true); star(ctx, x + PW / 2, PY + PH, 9, true);
+        ctx.textAlign = "center"; ctx.direction = LANG === "en" ? "ltr" : "rtl";
+        const fit = (txt, size, color, yy, weight) => {
+          let sz = size; ctx.fillStyle = color;
+          do { ctx.font = `${weight || ""} ${sz}px ${uiFont}`; sz -= 1; } while (ctx.measureText(txt).width > PW - 34 && sz > 14);
+          ctx.fillText(txt, x + PW / 2, yy);
+        };
+        fit(lines[0], LANG === "en" ? 34 : 40, "#f6e7b0", PY + 55);
+        fit(lines[1], LANG === "en" ? 22 : 25, "#d6b25e", PY + 96);
+        ctx.restore();
+      };
+      plaque(84, date.g); plaque(W - 84 - PW, date.h);
+      ctx.strokeStyle = "rgba(214,178,94,0.6)"; ctx.lineWidth = 2;
+      for (const [x1, x2] of [[84 + PW, W / 2 - 170], [W / 2 + 170, W - 84 - PW]]) { ctx.beginPath(); ctx.moveTo(x1, PY + PH / 2); ctx.lineTo(x2, PY + PH / 2); ctx.stroke(); }
     }
     ctx.direction = "rtl";
-    let y = date ? 370 : 300;
+    let y = 300;
     ctx.fillStyle = "#fbf6e7"; ctx.font = `${arSize}px ${arFont}`;
     for (const l of arLines) { ctx.fillText(l, W / 2, y); y += arSize * 1.9; }
     y += 10; ctx.strokeStyle = "rgba(214,178,94,.7)"; ctx.lineWidth = 2;
